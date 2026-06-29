@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>SentinelCall — Digital Arrest Escalation Shield</title>
+<style>
+  :root{
+    --ink:#15171c;
+    --paper:#f7f5f0;
+    --panel:#ffffff;
+    --line:#dcd8cd;
+    --accent:#b8431f;
+    --accent-dim:#e8d9cf;
+    --safe:#3a6b4a;
+    --warn:#b8841f;
+    --danger:#b8431f;
+    --crit:#7a1810;
+    --mono: 'IBM Plex Mono','SF Mono',Consolas,monospace;
+    --serif: 'Source Serif Pro', Georgia, serif;
+    --sans: 'Inter', -apple-system, sans-serif;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0; background:var(--paper); color:var(--ink);
+    font-family:var(--sans); -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1180px; margin:0 auto; padding:28px 24px 60px;}
+
+  .masthead{
+    display:flex; justify-content:space-between; align-items:flex-end;
+    border-bottom:3px solid var(--ink); padding-bottom:14px; margin-bottom:6px;
+  }
+  .brand{font-family:var(--serif); font-weight:700; font-size:28px; letter-spacing:-0.5px;}
+  .brand span{color:var(--accent);}
+  .tagline{font-family:var(--mono); font-size:11px; text-transform:uppercase; letter-spacing:1.5px; color:#6b6457; text-align:right;}
+
+  .grid{display:grid; grid-template-columns: 1.15fr 0.85fr; gap:20px; margin-top:22px;}
+  @media (max-width:920px){ .grid{grid-template-columns:1fr;} }
+
+  .panel{
+    background:var(--panel); border:1px solid var(--line); border-radius:3px;
+  }
+  .panel-head{
+    display:flex; justify-content:space-between; align-items:center;
+    padding:12px 16px; border-bottom:1px solid var(--line);
+    font-family:var(--mono); font-size:11px; text-transform:uppercase; letter-spacing:1px; color:#6b6457;
+  }
+  .panel-head .live{display:flex; align-items:center; gap:6px;}
+  .dot{width:7px; height:7px; border-radius:50%; background:#999;}
+  .dot.on{background:var(--danger); box-shadow:0 0 0 0 rgba(184,67,31,.6); animation:pulse 1.4s infinite;}
+  @keyframes pulse{
+    0%{box-shadow:0 0 0 0 rgba(184,67,31,.55);}
+    70%{box-shadow:0 0 0 7px rgba(184,67,31,0);}
+    100%{box-shadow:0 0 0 0 rgba(184,67,31,0);}
+  }
+
+  /* CALL FEED */
+  #feed{ padding:14px 16px; height:460px; overflow-y:auto; font-size:14.5px; line-height:1.55;}
+  .turn{ margin-bottom:14px; max-width:88%; opacity:0; animation:rise .35s ease forwards; }
+  @keyframes rise{ from{opacity:0; transform:translateY(6px);} to{opacity:1; transform:translateY(0);} }
+  .turn .who{font-family:var(--mono); font-size:10px; text-transform:uppercase; letter-spacing:1px; color:#8a8374; margin-bottom:3px;}
+  .turn.caller{ }
+  .turn.caller .bubble{ background:#efece3; border:1px solid var(--line); border-radius:2px 10px 10px 10px; padding:9px 13px;}
+  .turn.victim{ margin-left:auto; }
+  .turn.victim .who{text-align:right;}
+  .turn.victim .bubble{ background:#1e2128; color:#f1efe9; border-radius:10px 2px 10px 10px; padding:9px 13px; }
+  .tag-row{margin-top:5px; display:flex; gap:6px; flex-wrap:wrap;}
+  .tag{
+    font-family:var(--mono); font-size:9.5px; text-transform:uppercase; letter-spacing:0.5px;
+    padding:2px 7px; border-radius:10px; border:1px solid currentColor; opacity:.9;
+  }
+  .tag.s0{color:#8a8374;}
+  .tag.s1{color:var(--warn);}
+  .tag.s2{color:var(--danger);}
+  .tag.s3{color:var(--danger);}
+  .tag.s4{color:var(--crit);}
+  .tag.s5{color:var(--crit); background:var(--crit); color:white;}
+
+  .controls{padding:12px 16px; border-top:1px solid var(--line); display:flex; gap:8px;}
+  button{
+    font-family:var(--mono); font-size:11px; text-transform:uppercase; letter-spacing:1px;
+    border:1px solid var(--ink); background:var(--ink); color:white;
+    padding:9px 16px; border-radius:2px; cursor:pointer;
+  }
+  button:hover{background:var(--accent); border-color:var(--accent);}
+  button.ghost{background:transparent; color:var(--ink);}
+  button.ghost:hover{background:var(--ink); color:white;}
+  button:disabled{opacity:.35; cursor:default; background:#aaa; border-color:#aaa;}
+  select{
+    font-family:var(--mono); font-size:11px; padding:8px 10px; border:1px solid var(--line);
+    background:white; color:var(--ink); border-radius:2px;
+  }
+
+  /* RISK PANEL */
+  .risk-score{ padding:20px 16px 8px; text-align:center; }
+  .risk-num{ font-family:var(--serif); font-size:64px; font-weight:700; line-height:1; transition:color .4s; }
+  .risk-label{ font-family:var(--mono); font-size:11px; text-transform:uppercase; letter-spacing:2px; margin-top:4px; transition:color .4s;}
+  .meter{ height:8px; background:#e8e4d8; border-radius:5px; margin:14px 16px 4px; overflow:hidden; position:relative;}
+  .meter-fill{ height:100%; width:0%; background:var(--safe); transition:width .5s ease, background .5s ease; border-radius:5px;}
+  .meter-ticks{display:flex; justify-content:space-between; padding:0 16px; font-family:var(--mono); font-size:9px; color:#999; margin-bottom:14px;}
+
+  .stage-track{ padding:4px 16px 16px; }
+  .stage-track-title{font-family:var(--mono); font-size:10px; text-transform:uppercase; letter-spacing:1px; color:#8a8374; margin-bottom:10px;}
+  .stage{
+    display:grid; grid-template-columns: 18px 1fr; gap:10px; padding:8px 0;
+    border-bottom:1px dashed var(--line);
+  }
+  .stage:last-child{border-bottom:none;}
+  .stage-dot{
+    width:18px; height:18px; border-radius:50%; border:2px solid var(--line); background:white;
+    display:flex; align-items:center; justify-content:center; font-family:var(--mono); font-size:9px; color:#bbb;
+    margin-top:1px; transition:all .3s;
+  }
+  .stage-dot.hit{ background:var(--ink); border-color:var(--ink); color:white; }
+  .stage-dot.hit.crit{ background:var(--crit); border-color:var(--crit); }
+  .stage-name{font-size:13px; font-weight:600; color:#444;}
+  .stage-name.hit{color:var(--ink);}
+  .stage-desc{font-size:11.5px; color:#8a8374; margin-top:1px;}
+
+  .alert-banner{
+    margin:14px 16px 0; padding:12px 14px; border-radius:3px; border-left:4px solid var(--crit);
+    background:#fbeae6; font-size:13px; line-height:1.5; display:none;
+  }
+  .alert-banner.show{display:block; animation:rise .4s ease;}
+  .alert-banner b{color:var(--crit);}
+
+  .why-panel{ padding:14px 16px; border-top:1px solid var(--line); }
+  .why-title{font-family:var(--mono); font-size:10px; text-transform:uppercase; letter-spacing:1px; color:#8a8374; margin-bottom:8px;}
+  .why-empty{font-size:12.5px; color:#aaa; font-style:italic;}
+  .why-item{font-size:12.5px; margin-bottom:6px; padding-left:14px; position:relative; line-height:1.4;}
+  .why-item::before{content:"—"; position:absolute; left:0; color:#bbb;}
+
+  .actions{ padding:14px 16px; border-top:1px solid var(--line); display:flex; flex-direction:column; gap:8px;}
+  .action-btn{
+    width:100%; text-align:left; padding:10px 12px; font-family:var(--sans); font-size:12.5px; font-weight:600;
+    border:1px solid var(--line); background:#fafaf7; border-radius:3px; opacity:.4; pointer-events:none;
+    transition:all .3s;
+  }
+  .action-btn.ready{ opacity:1; pointer-events:auto; cursor:pointer; border-color:var(--crit); background:#fbeae6; color:var(--crit);}
+  .action-btn.ready:hover{background:var(--crit); color:white;}
+  .action-btn .sub{display:block; font-weight:400; color:#8a8374; font-size:11px; margin-top:2px;}
+  .action-btn.ready .sub{color:#c97a68;}
+  .action-btn.ready:hover .sub{color:#f1d6cc;}
+
+  footer{margin-top:30px; padding-top:14px; border-top:1px solid var(--line); font-family:var(--mono); font-size:10.5px; color:#8a8374; display:flex; justify-content:space-between;}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="masthead">
+    <div class="brand">Sentinel<span>Call</span></div>
+    <div class="tagline">Digital Arrest Escalation Shield<br>Stage-graph risk engine, not keyword matching</div>
+  </div>
+
+  <div class="grid">
+    <!-- LEFT: live call feed -->
+    <div class="panel">
+      <div class="panel-head">
+        <span>Monitored Session — Voice Call (live transcript)</span>
+        <span class="live"><span class="dot" id="liveDot"></span><span id="liveText">idle</span></span>
+      </div>
+      <div id="feed"></div>
+      <div class="controls">
+        <select id="scenarioPicker">
+          <option value="digitalArrest">Scenario: CBI/Customs "Digital Arrest"</option>
+          <option value="benign">Scenario: Genuine courier call (benign)</option>
+          <option value="bankPhish">Scenario: Fake bank KYC call</option>
+        </select>
+        <button id="playBtn">▶ Run session</button>
+        <button id="resetBtn" class="ghost">Reset</button>
+      </div>
+    </div>
+
+    <!-- RIGHT: risk engine -->
+    <div class="panel">
+      <div class="panel-head">
+        <span>Compound Risk Score</span>
+        <span id="turnCounter" style="font-family:var(--mono); color:#bbb;">turn 0</span>
+      </div>
+      <div class="risk-score">
+        <div class="risk-num" id="riskNum">0</div>
+        <div class="risk-label" id="riskLabel">no signal yet</div>
+      </div>
+      <div class="meter"><div class="meter-fill" id="meterFill"></div></div>
+      <div class="meter-ticks"><span>0</span><span>25</span><span>50 ALERT</span><span>75</span><span>100 CRITICAL</span></div>
+
+      <div class="alert-banner" id="alertBanner"></div>
+
+      <div class="stage-track">
+        <div class="stage-track-title">Escalation Graph Position</div>
+        <div id="stageList"></div>
+      </div>
+
+      <div class="why-panel">
+        <div class="why-title">Why this score — evidence log</div>
+        <div id="whyList"><div class="why-empty">Waiting for first turn…</div></div>
+      </div>
+
+      <div class="actions">
+        <div class="action-btn" id="actNotify">Notify trusted contact<span class="sub">SMS pre-drafted, sent only on your confirm</span></div>
+        <div class="action-btn" id="actBlock">Suggest call termination<span class="sub">On-screen prompt to victim's device</span></div>
+        <div class="action-btn" id="actReport">Generate I4C/NCRP evidence packet<span class="sub">Stage timeline + transcript, audit-ready</span></div>
+      </div>
+    </div>
+  </div>
+
+  <footer>
+    <span>Prototype build — ET AI Hackathon 2026 · Problem 6</span>
+    <span>Stage graph v0.3 · 6 stages · cumulative non-linear scoring</span>
+  </footer>
+</div>
+
+<script>
+const STAGES = [
+  {id:0, key:'contact', name:'Cold Contact', desc:'Spoofed/unknown number, claims official identity', weight:8},
+  {id:1, key:'authority', name:'Authority Assertion', desc:'Cites CBI/ED/Customs/Police, case or FIR number', weight:14},
+  {id:2, key:'isolation', name:'Isolation', desc:'Forbids hanging up, contacting family, leaving camera view', weight:22},
+  {id:3, key:'charge', name:'Fabricated Charge', desc:'Parcel/drugs/money-laundering/Aadhaar-misuse accusation', weight:20},
+  {id:4, key:'coercion', name:'Coercive Control', desc:'"Virtual arrest", forced video presence, threat of immediate arrest', weight:24},
+  {id:5, key:'extraction', name:'Financial Extraction', desc:'"Verification" transfer, RBI/court deposit, OTP or screen-share request', weight:30},
+];
+
+// Compound bonus: certain co-occurring stage PAIRS are disproportionately dangerous,
+// mirroring how the Vizag-style "data present but unfused" failure happens —
+// no single stage is conclusive, but the COMBINATION is.
+const COMPOUND_RULES = [
+  {pair:[1,2], bonus:10, note:'Authority claim + isolation demand together — classic pre-extraction posture, seen before financial ask in 92% of reported digital-arrest cases'},
+  {pair:[2,3], bonus:10, note:'Isolation + fabricated charge co-occurring — victim cut off from outside verification exactly when accusation lands'},
+  {pair:[3,4], bonus:14, note:'Fabricated charge escalating into coercive "virtual arrest" — this transition is the highest-confidence pre-extraction signal in the graph'},
+];
+
+const SCENARIOS = {
+  digitalArrest: [
+    {who:'caller', text:"Good afternoon. This is Inspector Sharma calling from Mumbai Customs Division. Am I speaking with the parcel's registered owner?", stage:0},
+    {who:'victim', text:"Yes... what parcel? I haven't ordered anything from abroad.", stage:null},
+    {who:'caller', text:"Sir, a parcel under your Aadhaar number was intercepted at the airport. It contains banned substances. This is a serious case, FIR number CUS/2026/4471 has been filed.", stage:3},
+    {who:'victim', text:"That's impossible, I haven't sent any parcel anywhere.", stage:null},
+    {who:'caller', text:"I understand, sir, but the system shows your KYC details linked. Do not disconnect this call or inform anyone — this is now a confidential investigation under CBI jurisdiction, case is being transferred to Officer Verma.", stage:1},
+    {who:'caller', text:"Sir, you are required to remain on video call till verification is complete. Stepping away or contacting any third party will be treated as evidence tampering.", stage:2},
+    {who:'victim', text:"Okay, okay, I won't tell anyone. What do I need to do?", stage:null},
+    {who:'caller', text:"You are under digital arrest until we clear your name. Officer Verma will now explain the verification deposit required by RBI guidelines to release your account from the freeze.", stage:4},
+    {who:'caller', text:"You need to transfer ₹2,40,000 to this RBI verification account immediately, it will be refunded within 24 hours once your name is cleared. Share the OTP you just received.", stage:5},
+  ],
+  benign: [
+    {who:'caller', text:"Hi, this is Ramesh calling from BlueDart courier. I have a delivery for you but the address pin seems incomplete.", stage:0},
+    {who:'victim', text:"Oh sure, let me give you the updated address.", stage:null},
+    {who:'caller', text:"Thank you sir, also can you confirm — do you want it delivered today evening or tomorrow morning?", stage:null},
+    {who:'victim', text:"Tomorrow morning is fine.", stage:null},
+    {who:'caller', text:"Noted, sir. Have a good day!", stage:null},
+  ],
+  bankPhish: [
+    {who:'caller', text:"Sir this is calling from your bank's KYC department, your account will be blocked today if KYC is not updated.", stage:0},
+    {who:'victim', text:"Oh no, what do I need to do?", stage:null},
+    {who:'caller', text:"Don't worry sir, just don't tell this to anyone at the branch, it will create confusion in the system. Stay on this call only.", stage:2},
+    {who:'caller', text:"Please share the OTP that just came to your registered mobile to complete the verification.", stage:5},
+  ]
+};
+
+let timer = null;
+let currentScenario = [];
+let idx = 0;
+let hitStages = new Set();
+let score = 0;
+let evidenceLog = [];
+
+const feed = document.getElementById('feed');
+const riskNum = document.getElementById('riskNum');
+const riskLabel = document.getElementById('riskLabel');
+const meterFill = document.getElementById('meterFill');
+const stageList = document.getElementById('stageList');
+const whyList = document.getElementById('whyList');
+const alertBanner = document.getElementById('alertBanner');
+const liveDot = document.getElementById('liveDot');
+const liveText = document.getElementById('liveText');
+const turnCounter = document.getElementById('turnCounter');
+const playBtn = document.getElementById('playBtn');
+
+function renderStages(){
+  stageList.innerHTML = STAGES.map(s=>{
+    const hit = hitStages.has(s.id);
+    const crit = s.id >= 4;
+    return `<div class="stage">
+      <div class="stage-dot ${hit?'hit':''} ${hit&&crit?'crit':''}">${hit?'✓':s.id}</div>
+      <div>
+        <div class="stage-name ${hit?'hit':''}">${s.name}</div>
+        <div class="stage-desc">${s.desc}</div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function riskColor(score){
+  if(score < 25) return getComputedStyle(document.documentElement).getPropertyValue('--safe');
+  if(score < 50) return getComputedStyle(document.documentElement).getPropertyValue('--warn');
+  if(score < 75) return getComputedStyle(document.documentElement).getPropertyValue('--danger');
+  return getComputedStyle(document.documentElement).getPropertyValue('--crit');
+}
+function riskWord(score){
+  if(score < 25) return 'monitoring — low signal';
+  if(score < 50) return 'elevated — watch closely';
+  if(score < 75) return 'high risk — pre-extraction pattern';
+  return 'critical — active scam in progress';
+}
+
+function updateRiskUI(){
+  const capped = Math.min(100, score);
+  riskNum.textContent = capped;
+  riskNum.style.color = riskColor(capped);
+  riskLabel.textContent = riskWord(capped);
+  riskLabel.style.color = riskColor(capped);
+  meterFill.style.width = capped + '%';
+  meterFill.style.background = riskColor(capped);
+
+  if(capped >= 50){
+    alertBanner.classList.add('show');
+    alertBanner.innerHTML = capped >= 75
+      ? `<b>CRITICAL — financial extraction imminent or underway.</b> Stage pattern matches confirmed digital-arrest structure. Recommend immediate intervention.`
+      : `<b>ALERT — escalation pattern detected.</b> Authority claim + isolation/coercion signals present before any money has been mentioned. This is the intervention window.`;
+  }
+
+  // unlock actions progressively
+  document.getElementById('actNotify').classList.toggle('ready', capped >= 35);
+  document.getElementById('actBlock').classList.toggle('ready', capped >= 50);
+  document.getElementById('actReport').classList.toggle('ready', capped >= 75);
+
+  renderStages();
+  whyList.innerHTML = evidenceLog.length
+    ? evidenceLog.map(e=>`<div class="why-item">${e}</div>`).join('')
+    : `<div class="why-empty">Waiting for first turn…</div>`;
+}
+
+function processTurn(turn){
+  if(turn.stage !== null && turn.stage !== undefined){
+    const s = STAGES[turn.stage];
+    if(!hitStages.has(s.id)){
+      hitStages.add(s.id);
+      score += s.weight;
+      evidenceLog.push(`<b>Stage ${s.id} — ${s.name}</b> detected at turn ${idx+1}: +${s.weight} pts`);
+
+      // check compound rules
+      COMPOUND_RULES.forEach(rule=>{
+        const [a,b] = rule.pair;
+        if(hitStages.has(a) && hitStages.has(b)){
+          const tag = `compound:${a}-${b}`;
+          if(!evidenceLog.some(e=>e.includes(tag))){
+            score += rule.bonus;
+            evidenceLog.push(`<span style="display:none">${tag}</span><b style="color:var(--crit)">Compound risk</b> — ${rule.note} (+${rule.bonus} pts)`);
+          }
+        }
+      });
+    }
+  }
+}
+
+function appendBubble(turn){
+  const div = document.createElement('div');
+  div.className = 'turn ' + (turn.who === 'caller' ? 'caller' : 'victim');
+  let tagHtml = '';
+  if(turn.stage !== null && turn.stage !== undefined){
+    const s = STAGES[turn.stage];
+    tagHtml = `<div class="tag-row"><span class="tag s${s.id}">stage ${s.id} · ${s.name}</span></div>`;
+  }
+  div.innerHTML = `<div class="who">${turn.who === 'caller' ? 'Unknown Caller' : 'Monitored User'}</div>
+    <div class="bubble">${turn.text}</div>${tagHtml}`;
+  feed.appendChild(div);
+  feed.scrollTop = feed.scrollHeight;
+}
+
+function step(){
+  if(idx >= currentScenario.length){
+    clearInterval(timer);
+    timer = null;
+    liveDot.classList.remove('on');
+    liveText.textContent = 'session ended';
+    playBtn.disabled = false;
+    playBtn.textContent = '▶ Run session';
+    return;
+  }
+  const turn = currentScenario[idx];
+  appendBubble(turn);
+  processTurn(turn);
+  updateRiskUI();
+  turnCounter.textContent = 'turn ' + (idx+1);
+  idx++;
+}
+
+function resetAll(){
+  clearInterval(timer); timer = null;
+  idx = 0; score = 0; hitStages = new Set(); evidenceLog = [];
+  feed.innerHTML = '';
+  liveDot.classList.remove('on');
+  liveText.textContent = 'idle';
+  turnCounter.textContent = 'turn 0';
+  alertBanner.classList.remove('show');
+  playBtn.disabled = false;
+  playBtn.textContent = '▶ Run session';
+  updateRiskUI();
+}
+
+document.getElementById('playBtn').addEventListener('click', ()=>{
+  resetAll();
+  currentScenario = SCENARIOS[document.getElementById('scenarioPicker').value];
+  liveDot.classList.add('on');
+  liveText.textContent = 'session live';
+  playBtn.disabled = true;
+  playBtn.textContent = 'Running…';
+  timer = setInterval(step, 1450);
+});
+document.getElementById('resetBtn').addEventListener('click', resetAll);
+
+['actNotify','actBlock','actReport'].forEach(id=>{
+  document.getElementById(id).addEventListener('click', function(){
+    if(!this.classList.contains('ready')) return;
+    const original = this.querySelector('.sub') ? this.innerHTML : this.innerHTML;
+    this.style.transition = 'none';
+    const subEl = this.querySelector('.sub');
+    const subText = subEl ? subEl.textContent : '';
+    const mainText = this.childNodes[0].textContent;
+    this.innerHTML = `✓ ${mainText.trim()}<span class="sub">${subText}</span>`;
+  });
+});
+
+renderStages();
+updateRiskUI();
+</script>
+</body>
+</html>
